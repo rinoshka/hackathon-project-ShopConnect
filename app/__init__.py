@@ -1,0 +1,1 @@
+"""ShopConnect CRM application package."""

@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShopConnect</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23143d3a'/%3E%3Cpath d='M8 20.5c2.2-4.8 4.2-8 8-8 3.2 0 4.2 2.4 6.2 2.4 1.6 0 2.6-.8 3.8-2.4' fill='none' stroke='%23e7c27a' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+
+  </head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <p class="brand-name">ShopConnect</p>
+          <p class="brand-tag">Customer desk</p>
+        </div>
+      </div>
+      <nav class="nav" aria-label="Primary">
+        <button type="button" data-nav="dashboard" class="active">Dashboard</button>
+        <button type="button" data-nav="customers">Customers</button>
+        <button type="button" data-nav="orders">Orders</button>
+        <button type="button" data-nav="followups">
+          Follow-ups
+          <span id="nav-pending" class="badge" hidden>0</span>
+        </button>
+      </nav>
+      <p class="sidebar-note">Records live in a local SQLite database. WooCommerce sync runs when store credentials are set.</p>
+    </aside>
+
+    <main class="main">
+      <section id="banner" class="banner" aria-live="polite">
+        <div>
+          <p id="banner-title" class="banner-title">Loading ShopConnect</p>
+          <p id="banner-copy" class="banner-copy">Checking the data source and follow-up writer.</p>
+        </div>
+        <div class="banner-actions">
+          <button id="sync-button" class="btn btn-primary" type="button" hidden>Sync from WooCommerce</button>
+          <button id="reset-button" class="btn btn-ghost" type="button">Reload sample data</button>
+        </div>
+      </section>
+
+      <section id="view-dashboard" class="view active">
+        <header class="page-head">
+          <div>
+            <p class="eyebrow">Overview</p>
+            <h1>Shop desk</h1>
+          </div>
+        </header>
+        <div class="stats">
+          <button type="button" class="stat" data-nav="customers">
+            <span class="stat-label">Total customers</span>
+            <span id="stat-customers" class="stat-value">—</span>
+          </button>
+          <button type="button" class="stat" data-nav="orders">
+            <span class="stat-label">Total orders</span>
+            <span id="stat-orders" class="stat-value">—</span>
+          </button>
+          <button type="button" class="stat" data-nav="followups">
+            <span class="stat-label">Pending orders</span>
+            <span id="stat-pending" class="stat-value">—</span>
+          </button>
+          <button type="button" class="stat" data-nav="orders">
+            <span class="stat-label">Completed orders</span>
+            <span id="stat-completed" class="stat-value">—</span>
+          </button>
+        </div>
+
+        <!-- ADDED: visualizations -->
+        <div class="viz-section" id="viz-section" aria-label="Order insights">
+          <div class="viz-kpis">
+            <div class="viz-kpi">
+              <div><small>Revenue</small><strong id="viz-revenue">—</strong><span class="viz-sub" id="viz-revenue-sub"></span></div>
+            </div>
+            <div class="viz-kpi">
+              <div><small>Average order value</small><strong id="viz-aov">—</strong><span class="viz-sub" id="viz-aov-sub"></span></div>
+            </div>
+            <div class="viz-kpi">
+              <div><small>Completion rate</small><strong id="viz-rate">—</strong><span class="viz-sub" id="viz-rate-sub"></span></div>
+              <svg class="viz-ring" viewBox="0 0 64 64" role="img" aria-label="Completion rate ring">
+                <circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-opacity=".18" stroke-width="7"/>
+                <circle id="viz-ring-arc" cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 163.4" transform="rotate(-90 32 32)" style="transition: stroke-dasharray .6s ease"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="viz-grid">
+            <section class="viz-card">
+              <div class="viz-head">
+                <h2>Orders over time</h2>
+                <div class="viz-seg" role="group" aria-label="Chart metric">
+                  <button type="button" data-metric="count" aria-pressed="true">Orders</button>
+                  <button type="button" data-metric="revenue" aria-pressed="false">Revenue</button>
+                </div>
+              </div>
+              <div id="viz-trend"></div>
+            </section>
+            <section class="viz-card">
+              <div class="viz-head"><h2>Orders by status</h2></div>
+              <div id="viz-status"></div>
+            </section>
+          </div>
+
+          <div class="viz-grid-2">
+            <section class="viz-card">
+              <div class="viz-head"><h2>Top customers by spend</h2></div>
+              <div id="viz-top"></div>
+            </section>
+            <section class="viz-card">
+              <div class="viz-head"><h2>Order value spread</h2></div>
+              <div id="viz-spread"></div>
+            </section>
+          </div>
+        </div>
+
+        <div class="split">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Recent orders</h2>
+              <button type="button" class="text-button" data-nav="orders">View all</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Order</th>
+                    <th>Customer</th>
+                    <th>Date</th>
+                    <th>Status</th>
+                    <th class="num">Total</th>
+                  </tr>
+                </thead>
+                <tbody id="recent-orders"></tbody>
+              </table>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Needs a follow-up</h2>
+              <button type="button" class="text-button" data-nav="followups">Open drafts</button>
+            </div>
+            <div id="pending-list" class="stack"></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="view-customers" class="view">
+        <header class="page-head">
+          <div>
+            <p class="eyebrow">Customer management</p>
+            <h1>Customers</h1>
+          </div>
+          <button id="add-customer" class="btn btn-primary" type="button">Add customer</button>
+        </header>
+        <div class="viz-grid-2 viz-wide" id="cust-viz">
+          <section class="viz-card"><div class="viz-head"><h2>Customer mix</h2></div><div id="viz-mix"></div></section>
+          <section class="viz-card"><div class="viz-head"><h2>Most orders per customer</h2></div><div id="viz-cust-orders"></div></section>
+        </div>
+        <form id="customer-search-form" class="toolbar" role="search">
+          <label class="sr-only" for="customer-search">Search customers</label>
+          <input id="customer-search" type="search" placeholder="Search name, email, phone, or address" autocomplete="off">
+        </form>
+        <section class="panel">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Phone</th>
+                  <th>Address</th>
+                  <th class="num">Orders</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="customer-rows"></tbody>
+            </table>
+          </div>
+        </section>
+        <section id="customer-detail" class="panel detail" hidden></section>
+      </section>
+
+      <section id="view-orders" class="view">
+        <header class="page-head">
+          <div>
+            <p class="eyebrow">Order tracking</p>
+            <h1>Orders</h1>
+          </div>
+        </header>
+        <div class="viz-grid-2 viz-wide" id="ord-viz">
+          <section class="viz-card"><div class="viz-head"><h2>Status split</h2></div><div id="viz-ord-status"></div></section>
+          <section class="viz-card"><div class="viz-head"><h2>Orders by weekday</h2></div><div id="viz-weekday"></div></section>
+        </div>
+        <div class="toolbar">
+          <label class="sr-only" for="order-search">Search orders</label>
+          <input id="order-search" type="search" placeholder="Search order, customer, or item" autocomplete="off">
+          <label class="filter-label" for="order-status-filter">Status</label>
+          <select id="order-status-filter">
+            <option value="">All statuses</option>
+          </select>
+        </div>
+        <section class="panel">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Order</th>
+                  <th>Customer</th>
+                  <th>Date</th>
+                  <th>Items</th>
+                  <th>Status</th>
+                  <th class="num">Total</th>
+                </tr>
+              </thead>
+              <tbody id="order-rows"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section id="view-followups" class="view">
+        <header class="page-head">
+          <div>
+            <p class="eyebrow">AI assist</p>
+            <h1>Pending order follow-ups</h1>
+          </div>
+        </header>
+        <p id="followup-intro" class="intro"></p>
+        <div class="viz-kpis viz-wide" id="fu-kpis"></div>
+        <section class="viz-card viz-wide"><div class="viz-head"><h2>How long orders have been waiting</h2></div><div id="viz-aging"></div></section>
+        <div id="followup-list" class="card-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <form id="customer-form" class="modal">
+      <h2 id="modal-title">Add customer</h2>
+      <label for="customer-name">Name</label>
+      <input id="customer-name" name="name" required maxlength="120">
+      <label for="customer-email">Email</label>
+      <input id="customer-email" name="email" type="email" required maxlength="200">
+      <label for="customer-phone">Phone</label>
+      <input id="customer-phone" name="phone" maxlength="40">
+      <label for="customer-address">Address</label>
+      <textarea id="customer-address" name="address" maxlength="300" rows="3"></textarea>
+      <p id="form-error" class="form-error" hidden></p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" type="button" id="cancel-customer">Cancel</button>
+        <button class="btn btn-primary" type="submit" id="save-customer">Save customer</button>
+      </div>
+    </form>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="/static/app.js"></script>
+
+  <!-- ADDED: visualization logic. Reads the order tables that app.js already renders, so the backend and app.js stay unchanged. -->
+  <script>
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var NS = 'http://www.w3.org/2000/svg';
+    var metric = 'count';
+    var orders = [];
+    var currency = '';
+
+    function num(s) {
+      var m = String(s).replace(/,/g, '').match(/-?\d+(\.\d+)?/);
+      return m ? parseFloat(m[0]) : 0;
+    }
+    function money(n) {
+      return currency + Math.round(n).toLocaleString('en-IN');
+    }
+    function parseDate(s) {
+      var t = Date.parse(s);
+      if (!isNaN(t)) return new Date(t);
+      var m = String(s).match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+      if (m) {
+        var y = +m[3]; if (y < 100) y += 2000;
+        return new Date(y, +m[2] - 1, +m[1]);
+      }
+      return null;
+    }
+    function statusColor(s) {
+      s = s.toLowerCase();
+      if (/complet|deliver/.test(s)) return '#1f6f5b';
+      if (/hold/.test(s)) return '#8a63b8';
+      if (/pending/.test(s)) return '#d9a441';
+      if (/process|ship|transit/.test(s)) return '#3f6fb5';
+      if (/cancel|fail|refund/.test(s)) return '#9d2c2c';
+      return '#7b8a86';
+    }
+    function el(tag, attrs, text) {
+      var e = document.createElementNS(NS, tag);
+      for (var k in attrs) e.setAttribute(k, attrs[k]);
+      if (text != null) e.textContent = text;
+      return e;
+    }
+    function empty(node, msg) {
+      node.innerHTML = '';
+      var p = document.createElement('p');
+      p.className = 'viz-empty';
+      p.textContent = msg;
+      node.appendChild(p);
+    }
+
+    // The Orders table may show status as a dropdown. Reading its textContent would join every option together,
+    // so read the selected option (or the pill) and normalise the label.
+    function cleanStatus(cell) {
+      var sel = cell.querySelector('select'), t;
+      if (sel && sel.selectedIndex >= 0) t = sel.options[sel.selectedIndex].textContent;
+      else { var pill = cell.querySelector('.pill'); t = (pill || cell).textContent; }
+      t = t.trim().replace(/[\s_-]+/g, ' ').toLowerCase();
+      return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Unknown';
+    }
+
+    function readRows(tbodyId, map) {
+      var out = [];
+      document.querySelectorAll('#' + tbodyId + ' tr').forEach(function (tr) {
+        var td = tr.querySelectorAll('td');
+        if (td.length <= map.total) return;
+        out.push({
+          id: td[map.id].textContent.trim(),
+          customer: td[map.customer].textContent.trim(),
+          date: parseDate(td[map.date].textContent.trim()),
+          status: cleanStatus(td[map.status]),
+          total: num(td[map.total].textContent),
+          rawTotal: td[map.total].textContent
+        });
+      });
+      return out;
+    }
+
+    function collect() {
+      // The full orders table is preferred. If the person is filtering it, keep the last full snapshot.
+      var f = $('order-status-filter'), q = $('order-search');
+      var filtering = (f && f.value) || (q && q.value);
+      var rows = readRows('order-rows', { id: 0, customer: 1, date: 2, status: 4, total: 5 });
+      if (!rows.length && !filtering) rows = readRows('recent-orders', { id: 0, customer: 1, date: 2, status: 3, total: 4 });
+      if (filtering) return null;
+      return rows;
+    }
+
+    /* KPIs */
+    function renderKpis() {
+      var n = orders.length;
+      var rev = orders.reduce(function (a, o) { return a + o.total; }, 0);
+      var done = orders.filter(function (o) { return /complet|deliver/i.test(o.status); }).length;
+      $('viz-revenue').textContent = n ? money(rev) : '—';
+      $('viz-revenue-sub').textContent = n ? 'across ' + n + ' orders' : '';
+      $('viz-aov').textContent = n ? money(rev / n) : '—';
+      var max = Math.max.apply(null, orders.map(function (o) { return o.total; }));
+      $('viz-aov-sub').textContent = n ? 'largest order ' + money(max) : '';
+      var rate = n ? Math.round(done / n * 100) : 0;
+      $('viz-rate').textContent = n ? rate + '%' : '—';
+      $('viz-rate-sub').textContent = n ? done + ' of ' + n + ' completed' : '';
+      var C = 2 * Math.PI * 26;
+      $('viz-ring-arc').setAttribute('stroke-dasharray', (C * rate / 100) + ' ' + C);
+    }
+
+    /* Orders over time (bars) */
+    function renderTrend() {
+      var box = $('viz-trend');
+      var days = {};
+      orders.forEach(function (o) {
+        if (!o.date) return;
+        var k = o.date.getFullYear() + '-' + String(o.date.getMonth() + 1).padStart(2, '0') + '-' + String(o.date.getDate()).padStart(2, '0');
+        var d = days[k] || (days[k] = { key: k, date: o.date, count: 0, revenue: 0 });
+        d.count++; d.revenue += o.total;
+      });
+      var list = Object.keys(days).sort().map(function (k) { return days[k]; }).slice(-14);
+      if (!list.length) return empty(box, 'No dated orders yet.');
+      var W = 560, H = 220, pl = 36, pb = 28, pt = 10;
+      var max = Math.max.apply(null, list.map(function (d) { return d[metric]; })) || 1;
+      var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, 'class': 'viz-bars', role: 'img', 'aria-label': 'Bar chart of ' + (metric === 'count' ? 'orders' : 'revenue') + ' per day' });
+      [0, .5, 1].forEach(function (t) {
+        var y = pt + (H - pt - pb) * (1 - t);
+        svg.appendChild(el('line', { x1: pl, x2: W, y1: y, y2: y, stroke: '#e3e6e1' }));
+        svg.appendChild(el('text', { x: pl - 6, y: y + 4, 'text-anchor': 'end' }, metric === 'count' ? Math.round(max * t) : (max * t >= 1000 ? Math.round(max * t / 1000) + 'k' : Math.round(max * t))));
+      });
+      var slot = (W - pl) / list.length, bw = Math.min(34, slot * .62);
+      list.forEach(function (d, i) {
+        var h = (H - pt - pb) * (d[metric] / max);
+        var x = pl + slot * i + (slot - bw) / 2;
+        var y = H - pb - h;
+        var r = el('rect', { 'class': 'bar', x: x, y: y, width: bw, height: Math.max(h, 1), rx: 4, fill: metric === 'count' ? '#1f6f5b' : '#a6843d' });
+        r.appendChild(el('title', {}, d.date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ': ' + d.count + ' orders, ' + money(d.revenue)));
+        svg.appendChild(r);
+        if (list.length <= 8 || i % 2 === 0) {
+          svg.appendChild(el('text', { x: x + bw / 2, y: H - 8, 'text-anchor': 'middle' }, d.date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })));
+        }
+      });
+      box.innerHTML = '';
+      box.appendChild(svg);
+    }
+
+    /* Status donut */
+    function renderStatus() {
+      var box = $('viz-status');
+      var counts = {};
+      orders.forEach(function (o) { var s = o.status || 'Unknown'; counts[s] = (counts[s] || 0) + 1; });
+      var keys = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
+      if (!keys.length) return empty(box, 'No orders yet.');
+      var total = orders.length, R = 52, C = 2 * Math.PI * R, off = 0;
+      var svg = el('svg', { viewBox: '0 0 160 160', 'class': 'viz-donut', role: 'img', 'aria-label': 'Donut chart of orders by status' });
+      svg.appendChild(el('circle', { cx: 80, cy: 80, r: R, fill: 'none', stroke: '#e3e6e1', 'stroke-width': 20 }));
+      var segs = [];
+      keys.forEach(function (k) {
+        var len = C * counts[k] / total;
+        var c = el('circle', { 'class': 'seg', cx: 80, cy: 80, r: R, fill: 'none', stroke: statusColor(k), 'stroke-width': 20, 'stroke-dasharray': Math.max(len - 2, 0.5) + ' ' + C, 'stroke-dashoffset': -off, transform: 'rotate(-90 80 80)' });
+        c.appendChild(el('title', {}, k + ': ' + counts[k]));
+        svg.appendChild(c); segs.push(c);
+        off += len;
+      });
+      svg.appendChild(el('text', { 'class': 'big', x: 80, y: 82, 'text-anchor': 'middle' }, total));
+      svg.appendChild(el('text', { 'class': 'small', x: 80, y: 99, 'text-anchor': 'middle' }, 'orders'));
+      var ul = document.createElement('ul');
+      ul.className = 'viz-legend';
+      keys.forEach(function (k, i) {
+        var li = document.createElement('li');
+        li.tabIndex = 0;
+        li.innerHTML = '<i></i><span></span><b></b>';
+        li.querySelector('i').style.background = statusColor(k);
+        li.querySelector('span').textContent = k;
+        li.querySelector('b').textContent = counts[k] + ' · ' + Math.round(counts[k] / total * 100) + '%';
+        var on = function () { svg.classList.add('dim'); segs[i].classList.add('on'); };
+        var off2 = function () { svg.classList.remove('dim'); segs[i].classList.remove('on'); };
+        li.addEventListener('mouseenter', on); li.addEventListener('mouseleave', off2);
+        li.addEventListener('focus', on); li.addEventListener('blur', off2);
+        ul.appendChild(li);
+      });
+      var wrap = document.createElement('div');
+      wrap.className = 'viz-donut-wrap';
+      wrap.appendChild(svg); wrap.appendChild(ul);
+      box.innerHTML = '';
+      box.appendChild(wrap);
+    }
+
+    /* Top customers */
+    function renderTop() {
+      var box = $('viz-top');
+      var sums = {};
+      orders.forEach(function (o) { if (o.customer) sums[o.customer] = (sums[o.customer] || 0) + o.total; });
+      var list = Object.keys(sums).map(function (k) { return [k, sums[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 5);
+      if (!list.length) return empty(box, 'No customer spend yet.');
+      var ol = document.createElement('ol');
+      ol.className = 'viz-rank';
+      list.forEach(function (it) {
+        var li = document.createElement('li');
+        li.innerHTML = '<div class="row"><span></span><span></span></div><div class="viz-track"><div class="viz-fill"></div></div>';
+        var sp = li.querySelectorAll('.row span');
+        sp[0].textContent = it[0]; sp[1].textContent = money(it[1]);
+        ol.appendChild(li);
+        var fill = li.querySelector('.viz-fill');
+        requestAnimationFrame(function () { fill.style.width = (it[1] / list[0][1] * 100) + '%'; });
+      });
+      box.innerHTML = '';
+      box.appendChild(ol);
+    }
+
+    /* Order value spread (histogram) */
+    function renderSpread() {
+      var box = $('viz-spread');
+      var vals = orders.map(function (o) { return o.total; }).filter(function (v) { return v > 0; });
+      if (vals.length < 2) return empty(box, 'Needs at least two orders.');
+      var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+      var bins = Math.min(6, vals.length), step = (max - min) / bins || 1;
+      var counts = new Array(bins).fill(0);
+      vals.forEach(function (v) { counts[Math.min(bins - 1, Math.floor((v - min) / step))]++; });
+      var top = Math.max.apply(null, counts);
+      var W = 400, H = 200, pb = 34, pt = 14, gap = 8, bw = (W - gap * (bins - 1)) / bins;
+      var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, 'class': 'viz-bars', role: 'img', 'aria-label': 'Histogram of order values' });
+      counts.forEach(function (c, i) {
+        var h = (H - pb - pt) * c / top, x = i * (bw + gap), y = H - pb - h;
+        var lo = min + step * i, hi = lo + step;
+        var r = el('rect', { 'class': 'bar', x: x, y: y, width: bw, height: Math.max(h, 1), rx: 5, fill: '#5f9c8c' });
+        r.appendChild(el('title', {}, money(lo) + ' to ' + money(hi) + ': ' + c + ' orders'));
+        svg.appendChild(r);
+        svg.appendChild(el('text', { x: x + bw / 2, y: y - 4, 'text-anchor': 'middle' }, c));
+        svg.appendChild(el('text', { x: x + bw / 2, y: H - 14, 'text-anchor': 'middle' }, money(lo)));
+      });
+      box.innerHTML = '';
+      box.appendChild(svg);
+    }
+
+    function stackBar(box, segs) {
+      var total = segs.reduce(function (a, s) { return a + s.value; }, 0);
+      if (!total) return empty(box, 'Nothing to show yet.');
+      box.innerHTML = '';
+      var bar = document.createElement('div');
+      bar.className = 'viz-stack';
+      bar.setAttribute('role', 'img');
+      bar.setAttribute('aria-label', segs.map(function (s) { return s.label + ' ' + s.value; }).join(', '));
+      var ul = document.createElement('ul');
+      ul.className = 'viz-legend';
+      segs.forEach(function (s) {
+        if (!s.value) return;
+        var sp = document.createElement('span');
+        sp.style.flex = s.value + ' 1 0'; sp.style.background = s.color;
+        sp.title = s.label + ': ' + s.value;
+        bar.appendChild(sp);
+        var li = document.createElement('li');
+        li.innerHTML = '<i></i><span></span><b></b>';
+        li.querySelector('i').style.background = s.color;
+        li.querySelector('span').textContent = s.label;
+        li.querySelector('b').textContent = s.value + ' · ' + Math.round(s.value / total * 100) + '%';
+        ul.appendChild(li);
+      });
+      box.appendChild(bar); box.appendChild(ul);
+    }
+
+    function rankList(box, items, fmt) {
+      if (!items.length) return empty(box, 'Nothing to show yet.');
+      var max = items[0][1] || 1;
+      var ol = document.createElement('ol');
+      ol.className = 'viz-rank';
+      items.forEach(function (it) {
+        var li = document.createElement('li');
+        li.innerHTML = '<div class="row"><span></span><span></span></div><div class="viz-track"><div class="viz-fill"></div></div>';
+        var sp = li.querySelectorAll('.row span');
+        sp[0].textContent = it[0]; sp[1].textContent = fmt(it[1]);
+        ol.appendChild(li);
+        var fill = li.querySelector('.viz-fill');
+        requestAnimationFrame(function () { fill.style.width = (it[1] / max * 100) + '%'; });
+      });
+      box.innerHTML = '';
+      box.appendChild(ol);
+    }
+
+    function barSvg(box, labels, values, color, label) {
+      var top = Math.max.apply(null, values);
+      if (!top) return empty(box, 'Nothing to show yet.');
+      var W = 400, H = 190, pb = 28, pt = 16, gap = 8, bw = (W - gap * (values.length - 1)) / values.length;
+      var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, 'class': 'viz-bars', role: 'img', 'aria-label': label });
+      values.forEach(function (v, i) {
+        var h = (H - pb - pt) * v / top, x = i * (bw + gap), y = H - pb - h;
+        var r = el('rect', { 'class': 'bar', x: x, y: y, width: bw, height: Math.max(h, 1), rx: 5, fill: v === top ? '#14302c' : color });
+        r.appendChild(el('title', {}, labels[i] + ': ' + v));
+        svg.appendChild(r);
+        if (v) svg.appendChild(el('text', { x: x + bw / 2, y: y - 4, 'text-anchor': 'middle' }, v));
+        svg.appendChild(el('text', { x: x + bw / 2, y: H - 8, 'text-anchor': 'middle' }, labels[i]));
+      });
+      box.innerHTML = '';
+      box.appendChild(svg);
+    }
+
+    function renderOrdersView() {
+      var counts = {};
+      orders.forEach(function (o) { var k = o.status || 'Unknown'; counts[k] = (counts[k] || 0) + 1; });
+      stackBar($('viz-ord-status'), Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })
+        .map(function (k) { return { label: k, value: counts[k], color: statusColor(k) }; }));
+      var wd = [0, 0, 0, 0, 0, 0, 0];
+      orders.forEach(function (o) { if (o.date) wd[(o.date.getDay() + 6) % 7]++; });
+      barSvg($('viz-weekday'), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], wd, '#7fb3a4', 'Orders by day of the week');
+    }
+
+    function renderFollow() {
+      var pend = orders.filter(function (o) { return /pending/i.test(o.status); });
+      var now = Date.now();
+      var ages = pend.map(function (o) { return o.date ? Math.max(0, Math.floor((now - o.date.getTime()) / 864e5)) : 0; });
+      var waiting = pend.reduce(function (a, o) { return a + o.total; }, 0);
+      var oldest = ages.length ? Math.max.apply(null, ages) : 0;
+      var kp = $('fu-kpis');
+      if (kp) {
+        kp.innerHTML = '';
+        [['Waiting on follow-up', String(pend.length), pend.length === 1 ? 'order' : 'orders'],
+         ['Value waiting', money(waiting), 'in pending orders'],
+         ['Longest wait', oldest + (oldest === 1 ? ' day' : ' days'), 'oldest pending order']].forEach(function (k) {
+          var d = document.createElement('div');
+          d.className = 'viz-kpi';
+          d.innerHTML = '<div><small></small><strong></strong><span class="viz-sub"></span></div>';
+          d.querySelector('small').textContent = k[0];
+          d.querySelector('strong').textContent = k[1];
+          d.querySelector('.viz-sub').textContent = k[2];
+          kp.appendChild(d);
+        });
+      }
+      if (!pend.length) return empty($('viz-aging'), 'No pending orders. Nothing to follow up on.');
+      var b = [0, 0, 0, 0];
+      ages.forEach(function (a) { b[a <= 2 ? 0 : a <= 7 ? 1 : a <= 14 ? 2 : 3]++; });
+      stackBar($('viz-aging'), [
+        { label: '0 to 2 days', value: b[0], color: '#8fc4b8' },
+        { label: '3 to 7 days', value: b[1], color: '#d9a441' },
+        { label: '8 to 14 days', value: b[2], color: '#d17b3f' },
+        { label: 'Over 14 days', value: b[3], color: '#c0553f' }
+      ]);
+    }
+
+    function renderCustomers() {
+      var q = $('customer-search');
+      if (q && q.value) return;               // filtered view: keep last snapshot
+      var rows = [];
+      document.querySelectorAll('#customer-rows tr').forEach(function (tr) {
+        var td = tr.querySelectorAll('td');
+        if (td.length < 5) return;
+        rows.push([td[0].textContent.trim(), num(td[4].textContent)]);
+      });
+      if (!rows.length) { empty($('viz-mix'), 'No customers yet.'); empty($('viz-cust-orders'), 'No customers yet.'); return; }
+      stackBar($('viz-mix'), [
+        { label: 'No orders yet', value: rows.filter(function (r) { return r[1] === 0; }).length, color: '#b9c4c1' },
+        { label: 'One order', value: rows.filter(function (r) { return r[1] === 1; }).length, color: '#d9a441' },
+        { label: 'Repeat customers', value: rows.filter(function (r) { return r[1] > 1; }).length, color: '#1f6f5b' }
+      ]);
+      rankList($('viz-cust-orders'), rows.slice().sort(function (a, b) { return b[1] - a[1]; }).slice(0, 6),
+        function (v) { return v + (v === 1 ? ' order' : ' orders'); });
+    }
+
+    function render() {
+      var rows = collect();
+      if (rows === null) return;               // filtered view: keep last snapshot
+      orders = rows;
+      var sample = document.querySelector('#order-rows tr td:last-child, #recent-orders tr td:last-child');
+      if (sample) { var m = sample.textContent.match(/[^\d.,\s-]+/); currency = m ? m[0] : ''; }
+      renderKpis(); renderTrend(); renderStatus(); renderTop(); renderSpread(); renderOrdersView(); renderFollow();
+    }
+
+    var timer;
+    function schedule() { clearTimeout(timer); timer = setTimeout(render, 120); }
+
+    ['order-rows', 'recent-orders'].forEach(function (id) {
+      var t = $(id);
+      if (t) new MutationObserver(schedule).observe(t, { childList: true, subtree: true });
+    });
+
+    document.querySelectorAll('.viz-seg button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        metric = b.getAttribute('data-metric');
+        document.querySelectorAll('.viz-seg button').forEach(function (x) {
+          x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
+        });
+        renderTrend();
+      });
+    });
+
+    var ct = $('customer-rows');
+    if (ct) new MutationObserver(function () { clearTimeout(timer); timer = setTimeout(function () { render(); renderCustomers(); }, 120); })
+      .observe(ct, { childList: true, subtree: true });
+
+    schedule();
+    renderCustomers();
+  })();
+  </script>
+</body>
+</html>
